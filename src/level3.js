@@ -273,19 +273,22 @@ function trackMesh(disposables, mesh) {
  * The player's tank stood up. Treads and wheels are the feet, the hull is the
  * chest, and the tank's back plate is the head: a silver mask with blue eyes.
  * One arm holds the same chunky blaster; the other is a hand.
- * Built once from boxes so it stays cheap on an iPad.
+ * Under the old brown shell the body is red on top and blue below, like a
+ * police-car robot. Built once from boxes so it stays cheap on an iPad.
  */
 export function makeRobot(disposables) {
-  const rust = lambert(0x8a4a28);
-  const rustDark = lambert(0x5c3218);
+  const red = lambert(0xd3121e);
+  const redDark = lambert(0x9b0c16);
+  const blue = lambert(0x1a4fbf);
+  const blueDark = lambert(0x0d2f7a);
   const treadMat = lambert(0x3a2a22);
   const wheelMat = lambert(0x2a2a2a);
   const maskMat = lambert(0xd5dde6);
   const maskRim = lambert(0x8e99a4);
+  const silver = lambert(0xe4ebf2);
   const handMat = lambert(0xf0c09a);
   const barrelMat = lambert(0x3c3c3c);
   const tipMat = lambert(0xc8c8c8);
-  const starMat = lambert(0xffe14a);
   const eyeMat = new THREE.MeshBasicMaterial({ color: 0x29b6f6 });
   const pupilMat = new THREE.MeshBasicMaterial({ color: 0x083058 });
   const robot = new THREE.Group();
@@ -305,23 +308,25 @@ export function makeRobot(disposables) {
       wheel.position.set(-0.14 + i * 0.14, 0.09, side);
       body.add(wheel);
     }
-    const leg = trackMesh(disposables, new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.32, 0.16), rustDark));
+    const leg = trackMesh(disposables, new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.32, 0.16), blue));
     leg.position.set(0, -0.16, side);
-    legs.add(leg);
+    const band = trackMesh(disposables, new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.05, 0.17), silver));
+    band.position.set(0, -0.08, side);
+    legs.add(leg, band);
   }
   body.add(legs);
 
-  const torso = trackMesh(disposables, new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.48, 0.52), rust));
+  const torso = trackMesh(disposables, new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.48, 0.52), red));
   torso.position.set(0, 0.72, 0);
-  const chest = trackMesh(disposables, new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.28, 0.34), rustDark));
+  const chest = trackMesh(disposables, new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.28, 0.34), silver));
   chest.position.set(0.24, 0.74, 0);
-  const star = trackMesh(disposables, new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.14, 0.14), starMat));
+  const star = trackMesh(disposables, new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.12, 0.12), blueDark));
   star.position.set(0.29, 0.78, 0);
   body.add(torso, chest, star);
 
   const head = new THREE.Group();
   head.position.set(-0.02, 1.16, 0);
-  const skull = trackMesh(disposables, new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34, 0.36), rustDark));
+  const skull = trackMesh(disposables, new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34, 0.36), redDark));
   const mask = trackMesh(disposables, new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.28, 0.32), maskMat));
   mask.position.set(0.18, 0, 0);
   const brow = trackMesh(disposables, new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.06, 0.28), maskRim));
@@ -342,7 +347,7 @@ export function makeRobot(disposables) {
 
   const offArm = new THREE.Group();
   offArm.position.set(0, 0.82, -0.32);
-  const offUpper = trackMesh(disposables, new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.3), rust));
+  const offUpper = trackMesh(disposables, new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.3), red));
   offUpper.position.set(0, -0.02, -0.16);
   const hand = trackMesh(disposables, new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.16, 0.18), handMat));
   hand.position.set(0.02, -0.06, -0.36);
@@ -353,7 +358,7 @@ export function makeRobot(disposables) {
 
   const blasterArm = new THREE.Group();
   blasterArm.position.set(0.04, 0.86, 0.34);
-  const upper = trackMesh(disposables, new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.14, 0.14), rust));
+  const upper = trackMesh(disposables, new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.14, 0.14), red));
   upper.position.set(0.16, 0, 0.02);
   const barrel = trackMesh(disposables, new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.12, 0.12), barrelMat));
   barrel.position.set(0.5, 0, 0.02);
@@ -362,25 +367,95 @@ export function makeRobot(disposables) {
   blasterArm.add(upper, barrel, tip);
   body.add(blasterArm);
 
+  const flakes = makePeel(body, disposables);
   disposables.push(
     wheelGeo,
     eyeGeo,
     pupilGeo,
-    rust,
-    rustDark,
+    red,
+    redDark,
+    blue,
+    blueDark,
     treadMat,
     wheelMat,
     maskMat,
     maskRim,
+    silver,
     handMat,
     barrelMat,
     tipMat,
-    starMat,
     eyeMat,
     pupilMat,
   );
   robot.visible = false;
-  return { robot, body, blasterArm, legs, head, offArm, headHomeY: head.position.y };
+  return { robot, body, blasterArm, legs, head, offArm, headHomeY: head.position.y, flakes };
+}
+
+/**
+ * Dry brown chips that sit on the new skin, then crack and fall off.
+ * Created once and hidden after the peel so an iPad does not rebuild them.
+ */
+function makePeel(body, disposables) {
+  const rust = lambert(0x8a4a28);
+  const crack = lambert(0x2a160e);
+  const plateGeo = new THREE.BoxGeometry(0.22, 0.055, 0.16);
+  const crackGeo = new THREE.BoxGeometry(0.16, 0.02, 0.035);
+  const spots = [
+    { p: [0.3, 0.82, 0.05], f: [0.75, 0.4, 0.05] },
+    { p: [-0.28, 0.74, 0], f: [-0.7, 0.45, 0.1] },
+    { p: [0.08, 0.9, 0.32], f: [0.2, 0.5, 0.75] },
+    { p: [0.04, 0.78, -0.32], f: [0.1, 0.4, -0.75] },
+    { p: [0.16, 1.24, 0.1], f: [0.3, 0.8, 0.3] },
+    { p: [-0.12, 1.2, -0.1], f: [-0.35, 0.7, -0.25] },
+    { p: [0.22, 0.84, 0.46], f: [0.35, 0.25, 0.6] },
+    { p: [0.08, 0.78, -0.5], f: [0.1, 0.3, -0.65] },
+    { p: [0.08, 0.34, 0.28], f: [0.2, -0.05, 0.5] },
+    { p: [0.02, 0.32, -0.28], f: [-0.15, -0.05, -0.5] },
+    { p: [0.18, 0.58, 0.12], f: [0.5, 0.2, 0.15] },
+    { p: [-0.12, 0.96, 0.08], f: [-0.45, 0.55, 0.1] },
+  ];
+  const flakes = [];
+  for (const spot of spots) {
+    const group = new THREE.Group();
+    const plate = new THREE.Mesh(plateGeo, rust);
+    const line = new THREE.Mesh(crackGeo, crack);
+    line.position.y = 0.03;
+    line.rotation.y = flakes.length * 0.7;
+    group.add(plate, line);
+    group.position.set(spot.p[0], spot.p[1], spot.p[2]);
+    group.rotation.set(flakes.length * 0.4, flakes.length * 0.25, flakes.length * 0.15);
+    group.visible = false;
+    body.add(group);
+    flakes.push({
+      mesh: group,
+      home: spot.p,
+      fly: spot.f,
+      base: [group.rotation.x, group.rotation.y, group.rotation.z],
+      twist: 1.6 + (flakes.length % 4) * 0.45,
+    });
+  }
+  disposables.push(plateGeo, crackGeo, rust, crack);
+  return flakes;
+}
+
+function posePeel(flakes, peel, active) {
+  if (!flakes) return;
+  for (const flake of flakes) {
+    const show = active && peel < 0.98;
+    flake.mesh.visible = show;
+    if (!show) continue;
+    const drop = peel * peel;
+    flake.mesh.position.set(
+      flake.home[0] + flake.fly[0] * drop,
+      flake.home[1] + flake.fly[1] * drop - drop * 1.05,
+      flake.home[2] + flake.fly[2] * drop,
+    );
+    flake.mesh.rotation.set(
+      flake.base[0] + flake.twist * peel,
+      flake.base[1],
+      flake.base[2] + flake.twist * 0.55 * peel,
+    );
+  }
 }
 
 /** Player tank plus the hidden robot it can become. Rainbow allies stay tanks. */
@@ -404,6 +479,7 @@ export function makePlayerRig(disposables) {
     head: bot.head,
     offArm: bot.offArm,
     headHomeY: bot.headHomeY,
+    flakes: bot.flakes,
     shields: null,
   };
 }
@@ -433,6 +509,7 @@ export function applyHeroPose(parts, { aim, move, form, elapsed, now }) {
   parts.offArm.rotation.z = (1 - eased) * 1.1;
   parts.blasterArm.rotation.z = (1 - eased) * -0.7;
   parts.body.position.y = form === 'robot' ? Math.sin((Number(now) || 0) / 220) * 0.025 : 0;
+  posePeel(parts.flakes, pose ? pose.peel : 0, form === 'transforming' && Boolean(pose?.showRobot));
   if (parts.shields) {
     const lifted = form === 'robot' || Boolean(pose?.showRobot && !pose?.showTank);
     parts.shields.position.y = lifted ? 0.22 : 0;

@@ -59,18 +59,25 @@ test('the transform spins the tank, then shows the robot standing up', () => {
   assert.equal(start.hop, 0);
   assert.equal(start.spin, 0);
   assert.equal(start.unfold, 0);
+  assert.equal(start.peel, 0);
 
   const spinning = transformPose(TRANSFORM_SECONDS * 0.2);
   assert.equal(spinning.showTank, true);
   assert.equal(spinning.showRobot, false);
+  assert.equal(spinning.peel, 0);
   assert.ok(spinning.hop > 0);
   assert.ok(spinning.spin > 0);
+
+  const peeling = transformPose(TRANSFORM_SECONDS * 0.7);
+  assert.equal(peeling.showRobot, true);
+  assert.ok(peeling.peel > 0.2 && peeling.peel < 0.9);
 
   const end = transformPose(TRANSFORM_SECONDS);
   assert.equal(end.done, true);
   assert.equal(end.showRobot, true);
   assert.equal(end.showTank, false);
   assert.equal(end.unfold, 1);
+  assert.equal(end.peel, 1);
   assert.ok(end.hop < 0.001);
 
   const later = transformPose(5);

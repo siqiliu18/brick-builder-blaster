@@ -7,6 +7,8 @@ import {
   initialLocomotion,
   shotPitch,
   transformChord,
+  transformClanks,
+  transformWhir,
 } from '../src/audio.js';
 
 test('blaster pitch only wobbles a little, so held fire stays pleasant', () => {
@@ -64,7 +66,19 @@ test('the transform fanfare climbs and stays short', () => {
     assert.ok(notes[i].at >= notes[i - 1].at);
   }
   const last = notes[notes.length - 1];
-  assert.ok(last.at + last.dur < 0.8);
+  assert.ok(last.at + last.dur < 0.9);
+});
+
+test('the transform whirrs and clanks when the shell starts to peel', () => {
+  const whir = transformWhir();
+  assert.ok(whir.freqEnd > whir.freqStart);
+  assert.ok(whir.dur > 0.4 && whir.dur < 1);
+  assert.equal(whir.freqStart > 0, true);
+  const clanks = transformClanks();
+  assert.ok(clanks.length >= 3);
+  assert.equal(clanks[0].at, 0.02);
+  assert.ok(clanks.some((hit) => hit.at >= 0.4 && hit.at <= 0.55));
+  assert.ok(clanks.every((hit) => hit.dur < 0.12 && hit.gain > 0.1));
 });
 
 test('a long frame does not dump a burst of footsteps', () => {

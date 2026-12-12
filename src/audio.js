@@ -7,7 +7,7 @@
  * Footsteps: a soft brown-noise scuff plus a low sine thump, repeating while running.
  * Tank: a looping lowpassed rumble with a slow tread pulse instead of footsteps.
  * Grunt: two falling sine tones and a little breath noise. A defeat is lower, longer, and louder.
- * Transform: a short rising triangle chord when the tank stands up into a robot.
+ * Transform: a mechanical whir and a few clanks, plus a rising chord, when the shell peels off.
  */
 
 export const STEP_INTERVAL = 0.38;
@@ -190,30 +190,99 @@ function brownBuffer(audio, seconds) {
   return buffer;
 }
 
-/** A short rising "ta-da" for the tank standing up. Triangle waves, kept quiet for a tablet speaker. */
+/** A short rising tune under the mechanical noises. */
 export function transformChord() {
   return [
-    { freq: 523.25, at: 0, dur: 0.16 },
-    { freq: 659.25, at: 0.09, dur: 0.16 },
-    { freq: 783.99, at: 0.18, dur: 0.2 },
-    { freq: 1046.5, at: 0.28, dur: 0.36 },
+    { freq: 523.25, at: 0.06, dur: 0.16 },
+    { freq: 659.25, at: 0.16, dur: 0.16 },
+    { freq: 783.99, at: 0.26, dur: 0.2 },
+    { freq: 1046.5, at: 0.38, dur: 0.36 },
+  ];
+}
+
+/** A rising motor whir that starts with the peel. */
+export function transformWhir() {
+  return { freqStart: 68, freqEnd: 460, dur: 0.7, gain: 0.09 };
+}
+
+/** Hard metal hits. The last one lands as the brown shell cracks open. */
+export function transformClanks() {
+  return [
+    { at: 0.02, freq: 230, dur: 0.05, gain: 0.16 },
+    { at: 0.18, freq: 150, dur: 0.06, gain: 0.17 },
+    { at: 0.46, freq: 260, dur: 0.08, gain: 0.18 },
   ];
 }
 
 export function playTransform() {
   whenRunning((audio) => {
     const t0 = audio.currentTime;
+    const whir = transformWhir();
+    const whirOsc = audio.createOscillator();
+    const whirFilter = audio.createBiquadFilter();
+    const whirGain = audio.createGain();
+    whirOsc.type = 'sawtooth';
+    whirOsc.frequency.setValueAtTime(whir.freqStart, t0);
+    whirOsc.frequency.exponentialRampToValueAtTime(whir.freqEnd, t0 + whir.dur);
+    whirFilter.type = 'lowpass';
+    whirFilter.frequency.setValueAtTime(280, t0);
+    whirFilter.frequency.exponentialRampToValueAtTime(1400, t0 + whir.dur);
+    whirGain.gain.setValueAtTime(0.0001, t0);
+    whirGain.gain.exponentialRampToValueAtTime(whir.gain, t0 + 0.04);
+    whirGain.gain.exponentialRampToValueAtTime(0.0001, t0 + whir.dur);
+    whirOsc.connect(whirFilter);
+    whirFilter.connect(whirGain);
+    whirGain.connect(master);
+    whirOsc.start(t0);
+    whirOsc.stop(t0 + whir.dur + 0.02);
+
+    for (const hit of transformClanks()) {
+      const t = t0 + hit.at;
+      const osc = audio.createOscillator();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(hit.freq, t);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(40, hit.freq * 0.45), t + hit.dur);
+      const filter = audio.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = 900;
+      filter.Q.value = 0.8;
+      const gain = audio.createGain();
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(hit.gain, t + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + hit.dur);
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(master);
+      osc.start(t);
+      osc.stop(t + hit.dur + 0.02);
+
+      const chip = audio.createBufferSource();
+      chip.buffer = brownBuffer(audio, 0.05);
+      const chipFilter = audio.createBiquadFilter();
+      chipFilter.type = 'highpass';
+      chipFilter.frequency.value = 1200;
+      const chipGain = audio.createGain();
+      chipGain.gain.setValueAtTime(0.0001, t);
+      chipGain.gain.exponentialRampToValueAtTime(0.08, t + 0.006);
+      chipGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+      chip.connect(chipFilter);
+      chipFilter.connect(chipGain);
+      chipGain.connect(master);
+      chip.start(t);
+      chip.stop(t + 0.06);
+    }
+
     for (const note of transformChord()) {
       const osc = audio.createOscillator();
       osc.type = 'triangle';
       osc.frequency.value = note.freq;
       const filter = audio.createBiquadFilter();
       filter.type = 'lowpass';
-      filter.frequency.value = 1600;
+      filter.frequency.value = 1800;
       const gain = audio.createGain();
       const t = t0 + note.at;
       gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.exponentialRampToValueAtTime(0.05, t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.09, t + 0.02);
       gain.gain.exponentialRampToValueAtTime(0.0001, t + note.dur);
       osc.connect(filter);
       filter.connect(gain);

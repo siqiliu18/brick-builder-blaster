@@ -1,8 +1,8 @@
 /** Kills from the player's own shots before the tank stands up as a robot. */
 export const TRANSFORM_KILLS = 10;
 
-/** How long the spin-and-stand animation runs, in seconds. */
-export const TRANSFORM_SECONDS = 0.9;
+/** How long the spin, peel, and stand-up run, in seconds. */
+export const TRANSFORM_SECONDS = 1.15;
 
 export const TRANSFORM_MESSAGE = 'TRANSFORM!';
 
@@ -86,6 +86,7 @@ export function transformPose(elapsedSec) {
     tankScale: showTank ? shrink : 1,
     robotScale: grow,
     unfold: showRobot ? Math.min(1, (u - SWAP) / (1 - SWAP)) : 0,
+    peel: showRobot ? Math.min(1, (u - SWAP) / (1 - SWAP)) : 0,
   };
 }
 
