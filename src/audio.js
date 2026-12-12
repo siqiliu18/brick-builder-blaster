@@ -7,6 +7,7 @@
  * Footsteps: a soft brown-noise scuff plus a low sine thump, repeating while running.
  * Tank: a looping lowpassed rumble with a slow tread pulse instead of footsteps.
  * Grunt: two falling sine tones and a little breath noise. A defeat is lower, longer, and louder.
+ * Transform: a short rising triangle chord when the tank stands up into a robot.
  */
 
 export const STEP_INTERVAL = 0.38;
@@ -187,6 +188,40 @@ function brownBuffer(audio, seconds) {
     data[i] = last;
   }
   return buffer;
+}
+
+/** A short rising "ta-da" for the tank standing up. Triangle waves, kept quiet for a tablet speaker. */
+export function transformChord() {
+  return [
+    { freq: 523.25, at: 0, dur: 0.16 },
+    { freq: 659.25, at: 0.09, dur: 0.16 },
+    { freq: 783.99, at: 0.18, dur: 0.2 },
+    { freq: 1046.5, at: 0.28, dur: 0.36 },
+  ];
+}
+
+export function playTransform() {
+  whenRunning((audio) => {
+    const t0 = audio.currentTime;
+    for (const note of transformChord()) {
+      const osc = audio.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.value = note.freq;
+      const filter = audio.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 1600;
+      const gain = audio.createGain();
+      const t = t0 + note.at;
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(0.05, t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + note.dur);
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(master);
+      osc.start(t);
+      osc.stop(t + note.dur + 0.02);
+    }
+  });
 }
 
 export function playShot() {

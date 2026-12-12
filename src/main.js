@@ -4,6 +4,7 @@ import { GameScene } from './GameScene.js';
 import { installTouch } from './touch.js';
 import { installAudio, isMuted, toggleMuted } from './audio.js';
 import { getPlayerName, setPlayerName } from './name.js';
+import { TRANSFORM_KILLS } from './transform.js';
 import {
   VIEW_H,
   VIEW_W,
@@ -187,7 +188,7 @@ async function boot() {
   };
   const level3Help = {
     walls: 'Level 3 is a 3D test of the Level 1 layout. Brown brick walls are solid. Colored bricks are the red walls.',
-    hearts: 'Orange and purple monsters chase you. Shoot them with the red stick.',
+    hearts: `Orange and purple monsters chase you. Shoot them with the red stick. Smash ${TRANSFORM_KILLS} monsters and the tank turns into a robot.`,
     goal: 'This is a test scene. Back to build returns to the menu.',
     move: '<b>Move</b> with the left stick or WASD. Up goes toward the top of the screen, and the tank turns to face that way.',
     shoot: '<b>Shoot</b> with the right stick the same way, or touch the ground where you want the shot to go. Hold to keep firing.',
@@ -195,7 +196,7 @@ async function boot() {
   const level2Help = {
     walls: 'Brown brick walls are solid. Shoot the colored gate bricks to open the path. One brick hides a bonus coin.',
     hearts:
-      'You ride the rusty tank. It is a little slower than running. Armor takes 5 hits, then a monster costs a heart. Purple monsters still take 3 hits.',
+      `You ride the rusty tank. It is a little slower than running. Armor takes 5 hits, then a monster costs a heart. Purple monsters still take 3 hits. Smash ${TRANSFORM_KILLS} monsters and the tank turns into a robot.`,
     goal: 'Follow the coins to the blue flag.',
     move: level3Help.move,
     shoot: level3Help.shoot,

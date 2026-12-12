@@ -10,7 +10,15 @@ import {
   separateEnemies,
 } from './sim.js';
 import { aimVector, isDown, stickVector } from './input.js';
-import { playGrunt, playShot, syncMoveSound } from './audio.js';
+import { playGrunt, playShot, playTransform, syncMoveSound } from './audio.js';
+import {
+  blasterYaw,
+  createFormState,
+  registerPlayerKill,
+  settleForm,
+  showTransformBanner,
+  transformPose,
+} from './transform.js';
 import { getPlayerName } from './name.js';
 import {
   FIXED_CAMERA,
@@ -256,6 +264,183 @@ export function makeTank(disposables, options = {}) {
   return { hero, hull, turret };
 }
 
+function trackMesh(disposables, mesh) {
+  disposables.push(mesh.geometry);
+  return mesh;
+}
+
+/**
+ * The player's tank stood up. Treads and wheels are the feet, the hull is the
+ * chest, and the tank's back plate is the head: a silver mask with blue eyes.
+ * One arm holds the same chunky blaster; the other is a hand.
+ * Built once from boxes so it stays cheap on an iPad.
+ */
+export function makeRobot(disposables) {
+  const rust = lambert(0x8a4a28);
+  const rustDark = lambert(0x5c3218);
+  const treadMat = lambert(0x3a2a22);
+  const wheelMat = lambert(0x2a2a2a);
+  const maskMat = lambert(0xd5dde6);
+  const maskRim = lambert(0x8e99a4);
+  const handMat = lambert(0xf0c09a);
+  const barrelMat = lambert(0x3c3c3c);
+  const tipMat = lambert(0xc8c8c8);
+  const starMat = lambert(0xffe14a);
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0x29b6f6 });
+  const pupilMat = new THREE.MeshBasicMaterial({ color: 0x083058 });
+  const robot = new THREE.Group();
+  const body = new THREE.Group();
+  robot.add(body);
+
+  const wheelGeo = new THREE.CylinderGeometry(0.09, 0.09, 0.22, 8);
+  const legs = new THREE.Group();
+  legs.position.y = 0.48;
+  for (const side of [-0.24, 0.24]) {
+    const tread = trackMesh(disposables, new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.1, 0.16), treadMat));
+    tread.position.set(0.02, 0.16, side);
+    body.add(tread);
+    for (let i = 0; i < 3; i++) {
+      const wheel = new THREE.Mesh(wheelGeo, wheelMat);
+      wheel.rotation.x = Math.PI / 2;
+      wheel.position.set(-0.14 + i * 0.14, 0.09, side);
+      body.add(wheel);
+    }
+    const leg = trackMesh(disposables, new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.32, 0.16), rustDark));
+    leg.position.set(0, -0.16, side);
+    legs.add(leg);
+  }
+  body.add(legs);
+
+  const torso = trackMesh(disposables, new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.48, 0.52), rust));
+  torso.position.set(0, 0.72, 0);
+  const chest = trackMesh(disposables, new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.28, 0.34), rustDark));
+  chest.position.set(0.24, 0.74, 0);
+  const star = trackMesh(disposables, new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.14, 0.14), starMat));
+  star.position.set(0.29, 0.78, 0);
+  body.add(torso, chest, star);
+
+  const head = new THREE.Group();
+  head.position.set(-0.02, 1.16, 0);
+  const skull = trackMesh(disposables, new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34, 0.36), rustDark));
+  const mask = trackMesh(disposables, new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.28, 0.32), maskMat));
+  mask.position.set(0.18, 0, 0);
+  const brow = trackMesh(disposables, new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.06, 0.28), maskRim));
+  brow.position.set(0.21, 0.1, 0);
+  const vent = trackMesh(disposables, new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.035, 0.18), maskRim));
+  vent.position.set(0.21, -0.06, 0);
+  head.add(skull, mask, brow, vent);
+  const eyeGeo = new THREE.SphereGeometry(0.055, 8, 6);
+  const pupilGeo = new THREE.SphereGeometry(0.028, 6, 5);
+  for (const z of [-0.08, 0.08]) {
+    const eye = new THREE.Mesh(eyeGeo, eyeMat);
+    eye.position.set(0.22, 0.03, z);
+    const pupil = new THREE.Mesh(pupilGeo, pupilMat);
+    pupil.position.set(0.26, 0.03, z);
+    head.add(eye, pupil);
+  }
+  body.add(head);
+
+  const offArm = new THREE.Group();
+  offArm.position.set(0, 0.82, -0.32);
+  const offUpper = trackMesh(disposables, new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.3), rust));
+  offUpper.position.set(0, -0.02, -0.16);
+  const hand = trackMesh(disposables, new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.16, 0.18), handMat));
+  hand.position.set(0.02, -0.06, -0.36);
+  const thumb = trackMesh(disposables, new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, 0.08), handMat));
+  thumb.position.set(0.12, 0.02, -0.28);
+  offArm.add(offUpper, hand, thumb);
+  body.add(offArm);
+
+  const blasterArm = new THREE.Group();
+  blasterArm.position.set(0.04, 0.86, 0.34);
+  const upper = trackMesh(disposables, new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.14, 0.14), rust));
+  upper.position.set(0.16, 0, 0.02);
+  const barrel = trackMesh(disposables, new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.12, 0.12), barrelMat));
+  barrel.position.set(0.5, 0, 0.02);
+  const tip = trackMesh(disposables, new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, 0.14), tipMat));
+  tip.position.set(0.76, 0, 0.02);
+  blasterArm.add(upper, barrel, tip);
+  body.add(blasterArm);
+
+  disposables.push(
+    wheelGeo,
+    eyeGeo,
+    pupilGeo,
+    rust,
+    rustDark,
+    treadMat,
+    wheelMat,
+    maskMat,
+    maskRim,
+    handMat,
+    barrelMat,
+    tipMat,
+    starMat,
+    eyeMat,
+    pupilMat,
+  );
+  robot.visible = false;
+  return { robot, body, blasterArm, legs, head, offArm, headHomeY: head.position.y };
+}
+
+/** Player tank plus the hidden robot it can become. Rainbow allies stay tanks. */
+export function makePlayerRig(disposables) {
+  const tank = makeTank(disposables);
+  const bot = makeRobot(disposables);
+  const tankVisual = new THREE.Group();
+  tank.hero.remove(tank.hull);
+  tank.hero.remove(tank.turret);
+  tankVisual.add(tank.hull, tank.turret);
+  tank.hero.add(tankVisual, bot.robot);
+  return {
+    hero: tank.hero,
+    hull: tank.hull,
+    turret: tank.turret,
+    tankVisual,
+    robot: bot.robot,
+    body: bot.body,
+    blasterArm: bot.blasterArm,
+    legs: bot.legs,
+    head: bot.head,
+    offArm: bot.offArm,
+    headHomeY: bot.headHomeY,
+    shields: null,
+  };
+}
+
+/** Face, aim, and play the stand-up. Returns the hop to add to the hero's height. */
+export function applyHeroPose(parts, { aim, move, form, elapsed, now }) {
+  const posing = form === 'transforming';
+  const pose = posing ? transformPose(elapsed) : null;
+  const robotOn = form === 'robot' || Boolean(pose?.showRobot);
+  const tankOn = form === 'tank' || Boolean(pose?.showTank);
+  parts.tankVisual.visible = tankOn;
+  parts.robot.visible = robotOn;
+  parts.tankVisual.rotation.y = pose ? pose.spin : 0;
+  parts.tankVisual.scale.setScalar(tankOn && pose ? Math.max(0.04, pose.tankScale) : 1);
+  parts.hull.rotation.y = -move;
+  parts.turret.rotation.y = -aim;
+  const robotSpin = pose?.showRobot ? pose.spin : 0;
+  parts.robot.rotation.y = robotSpin;
+  parts.robot.scale.setScalar(robotOn && pose ? pose.robotScale : 1);
+  parts.body.rotation.y = -move;
+  parts.blasterArm.rotation.y = blasterYaw(aim, move);
+  const unfold = form === 'robot' ? 1 : pose ? pose.unfold : 0;
+  const eased = unfold * unfold * (3 - 2 * unfold);
+  parts.legs.scale.y = 0.25 + 0.75 * eased;
+  parts.head.position.y = parts.headHomeY - (1 - eased) * 0.34;
+  parts.head.rotation.x = (1 - eased) * 1.15;
+  parts.offArm.rotation.z = (1 - eased) * 1.1;
+  parts.blasterArm.rotation.z = (1 - eased) * -0.7;
+  parts.body.position.y = form === 'robot' ? Math.sin((Number(now) || 0) / 220) * 0.025 : 0;
+  if (parts.shields) {
+    const lifted = form === 'robot' || Boolean(pose?.showRobot && !pose?.showTank);
+    parts.shields.position.y = lifted ? 0.22 : 0;
+    parts.shields.rotation.y = -move + (lifted ? robotSpin : pose && tankOn ? pose.spin : 0);
+  }
+  return { hop: pose ? pose.hop : 0 };
+}
+
 function starPlane() {
   const canvas = document.createElement('canvas');
   canvas.width = 64;
@@ -408,6 +593,7 @@ function runLevel3(root, { onExit, onSmash, onHealth }) {
   let alliesCalled = 0;
   let shieldPresses = 0;
   let shieldUntil = 0;
+  const formState = createFormState();
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xc5d4e0);
@@ -445,9 +631,11 @@ function runLevel3(root, { onExit, onSmash, onHealth }) {
     scene.add(mesh);
   }
 
-  const { hero, hull, turret } = makeTank(disposables);
+  const rig = makePlayerRig(disposables);
+  const { hero } = rig;
   const playerShields = makeShieldRing(disposables);
-  hull.add(playerShields);
+  hero.add(playerShields);
+  rig.shields = playerShields;
   const allyTanks = [];
   for (let i = 0; i < MAX_ALLIES; i++) {
     const tank = makeTank(disposables, { rainbow: true, rider: false });
@@ -466,12 +654,14 @@ function runLevel3(root, { onExit, onSmash, onHealth }) {
     ctx.fillRect(0, 0, size, size);
   }, 64);
   disposables.push(shadowTex);
-  hero.add(blobShadow(shadowTex, 1.15, 0.8, disposables));
+  const shadow = blobShadow(shadowTex, 1.15, 0.8, disposables);
+  hero.add(shadow);
   const name = getPlayerName();
+  let nameTag = null;
   if (name) {
-    const tag = nameSprite(name);
-    hero.add(tag);
-    disposables.push(tag.material.map, tag.material);
+    nameTag = nameSprite(name);
+    hero.add(nameTag);
+    disposables.push(nameTag.material.map, nameTag.material);
   }
   scene.add(hero);
 
@@ -684,10 +874,18 @@ function runLevel3(root, { onExit, onSmash, onHealth }) {
     return { angle, fire: pointer.down && pointer.onBoard };
   }
 
-  function placeHero() {
-    hero.position.set(player.x / TILE, 0, player.y / TILE);
-    hull.rotation.y = -moveFacing;
-    turret.rotation.y = -aimAngle;
+  function placeHero(now = performance.now()) {
+    settleForm(formState, now);
+    const pose = applyHeroPose(rig, {
+      aim: aimAngle,
+      move: moveFacing,
+      form: formState.form,
+      elapsed: (now - formState.at) / 1000,
+      now,
+    });
+    hero.position.set(player.x / TILE, pose.hop, player.y / TILE);
+    shadow.position.y = 0.02 - pose.hop;
+    if (nameTag) nameTag.position.y = formState.form === 'tank' ? 1.7 : 2.15;
   }
 
   function coveredTanks() {
@@ -765,6 +963,7 @@ function runLevel3(root, { onExit, onSmash, onHealth }) {
       x: from.x + Math.cos(angle) * 20,
       y: from.y + Math.sin(angle) * 20,
       angle,
+      fromPlayer: from === player,
       mesh,
     };
     bullets.push(bullet);
@@ -795,7 +994,8 @@ function runLevel3(root, { onExit, onSmash, onHealth }) {
 
   function showLose() {
     const name = getPlayerName();
-    showOverlay('Try again', name ? `${name}, the monsters got the tank.` : 'The monsters got the tank.');
+    const who = formState.form === 'tank' ? 'tank' : 'robot';
+    showOverlay('Try again', name ? `${name}, the monsters got the ${who}.` : `The monsters got the ${who}.`);
   }
 
   function tick(now) {
@@ -891,6 +1091,10 @@ function runLevel3(root, { onExit, onSmash, onHealth }) {
       if (result === 'defeat') {
         playGrunt(true);
         smashed += 1;
+        if (bullet.fromPlayer !== false && registerPlayerKill(formState, 3, now)) {
+          playTransform();
+          showTransformBanner(root);
+        }
         onSmash?.(smashed);
       }
       if (result === 'fly') {
@@ -924,7 +1128,7 @@ function runLevel3(root, { onExit, onSmash, onHealth }) {
 
     showShields(shieldsUp(now));
     syncAllies();
-    placeHero();
+    placeHero(now);
     const focusX = player.x / TILE;
     const focusZ = player.y / TILE;
     camera.position.lerp(

@@ -645,6 +645,52 @@ body.touch-ui[data-mode="play"] .stick-aim {
   user-select: text;
 }
 
+.transform-flash {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 42%, rgba(255, 241, 150, 0.92), rgba(255, 255, 255, 0) 62%);
+  animation: transform-flash 0.7s ease-out forwards;
+}
+
+.transform-banner {
+  position: absolute;
+  left: 50%;
+  bottom: 8%;
+  z-index: 3;
+  margin: 0;
+  pointer-events: none;
+  transform: translateX(-50%);
+  font-family: Verdana, Trebuchet MS, sans-serif;
+  font-weight: 900;
+  font-size: clamp(42px, 9vw, 88px);
+  letter-spacing: 0.04em;
+  line-height: 1;
+  color: #ffe14a;
+  text-shadow:
+    0 5px 0 #e10600,
+    4px 4px 0 #142033,
+    -4px -4px 0 #142033,
+    4px -4px 0 #142033,
+    -4px 4px 0 #142033;
+  animation: transform-pop 1.35s ease-out forwards;
+}
+
+@keyframes transform-flash {
+  0% { opacity: 0; }
+  20% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes transform-pop {
+  0% { opacity: 0; transform: translateX(-50%) scale(0.3) rotate(-8deg); }
+  16% { opacity: 1; transform: translateX(-50%) scale(1.12) rotate(2deg); }
+  28% { transform: translateX(-50%) scale(1) rotate(0deg); }
+  72% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(-50%) scale(1.04); }
+}
+
 #toast {
   position: fixed;
   left: 50%;

@@ -6,6 +6,7 @@ import {
   gruntSpec,
   initialLocomotion,
   shotPitch,
+  transformChord,
 } from '../src/audio.js';
 
 test('blaster pitch only wobbles a little, so held fire stays pleasant', () => {
@@ -53,6 +54,17 @@ test('footsteps repeat only while running, and the tank rumbles instead', () => 
   const stop = advanceLocomotion(held.state, 0.1, false, true);
   assert.deepEqual(stop.events, ['tread-off']);
   assert.deepEqual(advanceLocomotion(stop.state, 0.1, false, true).events, []);
+});
+
+test('the transform fanfare climbs and stays short', () => {
+  const notes = transformChord();
+  assert.equal(notes.length, 4);
+  for (let i = 1; i < notes.length; i++) {
+    assert.ok(notes[i].freq > notes[i - 1].freq);
+    assert.ok(notes[i].at >= notes[i - 1].at);
+  }
+  const last = notes[notes.length - 1];
+  assert.ok(last.at + last.dur < 0.8);
 });
 
 test('a long frame does not dump a burst of footsteps', () => {

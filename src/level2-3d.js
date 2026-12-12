@@ -25,10 +25,12 @@ import {
   makeCanvasTexture,
   makeFinish,
   makeMonster,
+  makePlayerRig,
   makeShieldRing,
   makeTank,
   nameSprite,
   webglAvailable,
+  applyHeroPose,
 } from './level3.js';
 import { MAZE_KINDS, advanceMazeSpawner, createMazeWorld, mazeTouch, stepMazeBullet } from './level2-3d-sim.js';
 import {
@@ -43,7 +45,8 @@ import {
   chase,
 } from './sim.js';
 import { aimVector, isDown, stickVector } from './input.js';
-import { playGrunt, playShot, syncMoveSound } from './audio.js';
+import { playGrunt, playShot, playTransform, syncMoveSound } from './audio.js';
+import { createFormState, registerPlayerKill, settleForm, showTransformBanner } from './transform.js';
 import { getPlayerName } from './name.js';
 
 const SHOT_GAP = 260;
@@ -105,6 +108,7 @@ function runLevel2(root, { onExit, onHud, onWin, rows }) {
   let alliesCalled = 0;
   let shieldPresses = 0;
   let shieldUntil = 0;
+  const formState = createFormState();
   const allies = [];
   const disposables = [];
 
@@ -143,9 +147,11 @@ function runLevel2(root, { onExit, onHud, onWin, rows }) {
     scene.add(mesh);
   }
 
-  const { hero, hull, turret } = makeTank(disposables);
+  const rig = makePlayerRig(disposables);
+  const { hero } = rig;
   const playerShields = makeShieldRing(disposables);
-  hull.add(playerShields);
+  hero.add(playerShields);
+  rig.shields = playerShields;
   const shadowTex = makeCanvasTexture((ctx, size) => {
     const fade = ctx.createRadialGradient(size / 2, size / 2, size * 0.08, size / 2, size / 2, size * 0.48);
     fade.addColorStop(0, 'rgba(30, 40, 50, 0.4)');
@@ -154,12 +160,14 @@ function runLevel2(root, { onExit, onHud, onWin, rows }) {
     ctx.fillRect(0, 0, size, size);
   }, 64);
   disposables.push(shadowTex);
-  hero.add(blobShadow(shadowTex, 1.15, 0.8, disposables));
+  const shadow = blobShadow(shadowTex, 1.15, 0.8, disposables);
+  hero.add(shadow);
   const name = getPlayerName();
+  let nameTag = null;
   if (name) {
-    const tag = nameSprite(name);
-    hero.add(tag);
-    disposables.push(tag.material.map, tag.material);
+    nameTag = nameSprite(name);
+    hero.add(nameTag);
+    disposables.push(nameTag.material.map, nameTag.material);
   }
   scene.add(hero);
   const allyTanks = [];
@@ -365,10 +373,18 @@ function runLevel2(root, { onExit, onHud, onWin, rows }) {
     };
   }
 
-  function placeHero() {
-    hero.position.set(player.x / TILE, 0, player.y / TILE);
-    hull.rotation.y = -moveFacing;
-    turret.rotation.y = -aimAngle;
+  function placeHero(now = performance.now()) {
+    settleForm(formState, now);
+    const pose = applyHeroPose(rig, {
+      aim: aimAngle,
+      move: moveFacing,
+      form: formState.form,
+      elapsed: (now - formState.at) / 1000,
+      now,
+    });
+    hero.position.set(player.x / TILE, pose.hop, player.y / TILE);
+    shadow.position.y = 0.02 - pose.hop;
+    if (nameTag) nameTag.position.y = formState.form === 'tank' ? 1.7 : 2.15;
     hero.visible = respawn <= 0;
   }
 
@@ -477,6 +493,7 @@ function runLevel2(root, { onExit, onHud, onWin, rows }) {
       x: from.x + Math.cos(angle) * 26,
       y: from.y + Math.sin(angle) * 26,
       angle,
+      fromPlayer: from === player,
       mesh,
     });
     scene.add(mesh);
@@ -631,6 +648,10 @@ function runLevel2(root, { onExit, onHud, onWin, rows }) {
           if (result === 'defeat') {
             playGrunt(true);
             smashed += 1;
+            if (bullet.fromPlayer !== false && registerPlayerKill(formState, 2, now)) {
+              playTransform();
+              showTransformBanner(root);
+            }
             hud();
           }
           if (result === 'break' || result === 'crack') {
@@ -667,7 +688,7 @@ function runLevel2(root, { onExit, onHud, onWin, rows }) {
     }
     showShields(shieldsUp(now));
     syncAllies();
-    placeHero();
+    placeHero(now);
     const focusX = player.x / TILE;
     const focusZ = player.y / TILE;
     camera.position.lerp(
