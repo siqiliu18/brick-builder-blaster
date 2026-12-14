@@ -24,6 +24,16 @@ export function shouldTransform(level, kills, alreadyTransformed) {
 }
 
 /**
+ * Player shots and the player's own turrets count. Rainbow helper tanks set
+ * fromPlayer to false and do not carry a turret, so they never count.
+ */
+export function countsForTransform(bullet) {
+  if (!bullet) return false;
+  if (bullet.turret) return true;
+  return bullet.fromPlayer !== false;
+}
+
+/**
  * Count one monster the player shot. Returns true on the kill that starts the transform.
  * Rainbow helper tanks do not call this, so their shots never stand the player up.
  */
@@ -34,6 +44,12 @@ export function registerPlayerKill(state, level, now) {
   state.form = 'transforming';
   state.at = Number.isFinite(now) ? now : 0;
   return true;
+}
+
+/** One defeated monster. Ally shots return false and do not move the counter. */
+export function recordDefeat(state, level, bullet, now) {
+  if (!countsForTransform(bullet)) return false;
+  return registerPlayerKill(state, level, now);
 }
 
 /** After the animation finishes, stay a robot for the rest of the level. */

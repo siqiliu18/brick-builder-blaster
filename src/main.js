@@ -191,7 +191,7 @@ async function boot() {
     hearts: `Orange and purple monsters chase you. Shoot them with the red stick. Smash ${TRANSFORM_KILLS} monsters and the tank turns into a robot.`,
     goal: 'This is a test scene. Back to build returns to the menu.',
     move: '<b>Move</b> with the left stick or WASD. Up goes toward the top of the screen, and the tank turns to face that way.',
-    shoot: '<b>Shoot</b> with the right stick the same way, or touch the ground where you want the shot to go. Hold to keep firing.',
+    shoot: '<b>Shoot</b> with the right stick the same way, or touch the ground where you want the shot to go. Hold to keep firing. Press <b>Turret</b>, tap the floor, then tap <b>Gun</b>. Walk back and press <b>Upgrade</b>.',
   };
   const level2Help = {
     walls: 'Brown brick walls are solid. Shoot the colored gate bricks to open the path. One brick hides a bonus coin.',

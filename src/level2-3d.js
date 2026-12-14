@@ -46,7 +46,9 @@ import {
 } from './sim.js';
 import { aimVector, isDown, stickVector } from './input.js';
 import { playGrunt, playShot, playTransform, syncMoveSound } from './audio.js';
-import { createFormState, registerPlayerKill, settleForm, showTransformBanner } from './transform.js';
+import { createFormState, recordDefeat, settleForm, showTransformBanner } from './transform.js';
+import { noteTurretHit } from './turret.js';
+import { mountTurrets } from './turret-view.js';
 import { getPlayerName } from './name.js';
 
 const SHOT_GAP = 260;
@@ -328,6 +330,20 @@ function runLevel2(root, { onExit, onHud, onWin, rows }) {
   canvas.addEventListener('pointercancel', onPointerUp);
   canvas.addEventListener('pointerleave', onPointerLeave);
 
+  const turrets = mountTurrets({
+    scene,
+    camera,
+    canvas,
+    root,
+    disposables,
+    tile: TILE,
+    getGrid: () => world.grid,
+    getMonsters: () => monsters,
+    getPlayer: () => player,
+    spawnBullet: (angle, turret) => spawnBullet(angle, turret, turret),
+    onMessage: (text) => window.dispatchEvent(new CustomEvent('bbb-toast', { detail: text })),
+  });
+
   function resize() {
     const width = Math.max(1, root.clientWidth);
     const height = Math.max(1, root.clientHeight);
@@ -487,13 +503,14 @@ function runLevel2(root, { onExit, onHud, onWin, rows }) {
     }
   }
 
-  function spawnBullet(angle, from = player) {
+  function spawnBullet(angle, from = player, turret = null) {
     const mesh = new THREE.Mesh(bulletGeo, bulletMat);
     bullets.push({
       x: from.x + Math.cos(angle) * 26,
       y: from.y + Math.sin(angle) * 26,
       angle,
-      fromPlayer: from === player,
+      fromPlayer: turret ? true : from === player,
+      turret,
       mesh,
     });
     scene.add(mesh);
@@ -644,11 +661,14 @@ function runLevel2(root, { onExit, onHud, onWin, rows }) {
         for (let i = bullets.length - 1; i >= 0; i--) {
           const bullet = bullets[i];
           const result = stepMazeBullet(bullet, dt, world.grid, world.brickHp, monsters);
+          if (result === 'hit' || result === 'defeat') {
+            if (bullet.turret) noteTurretHit(bullet.turret);
+          }
           if (result === 'hit') playGrunt(false);
           if (result === 'defeat') {
             playGrunt(true);
             smashed += 1;
-            if (bullet.fromPlayer !== false && registerPlayerKill(formState, 2, now)) {
+            if (recordDefeat(formState, 2, bullet, now)) {
               playTransform();
               showTransformBanner(root);
             }
@@ -688,6 +708,7 @@ function runLevel2(root, { onExit, onHud, onWin, rows }) {
     }
     showShields(shieldsUp(now));
     syncAllies();
+    turrets.update(dt);
     placeHero(now);
     const focusX = player.x / TILE;
     const focusZ = player.y / TILE;
@@ -719,6 +740,7 @@ function runLevel2(root, { onExit, onHud, onWin, rows }) {
       syncMoveSound(0, false, false);
       allyButton.remove();
       shieldButton.remove();
+      turrets.stop();
       for (const item of disposables) item.dispose?.();
       renderer.dispose();
       root.replaceChildren();

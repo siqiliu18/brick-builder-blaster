@@ -14,11 +14,13 @@ import { playGrunt, playShot, playTransform, syncMoveSound } from './audio.js';
 import {
   blasterYaw,
   createFormState,
-  registerPlayerKill,
+  recordDefeat,
   settleForm,
   showTransformBanner,
   transformPose,
 } from './transform.js';
+import { noteTurretHit } from './turret.js';
+import { mountTurrets } from './turret-view.js';
 import { getPlayerName } from './name.js';
 import {
   FIXED_CAMERA,
@@ -919,6 +921,20 @@ function runLevel3(root, { onExit, onSmash, onHealth }) {
   canvas.addEventListener('pointercancel', onPointerUp);
   canvas.addEventListener('pointerleave', onPointerLeave);
 
+  const turrets = mountTurrets({
+    scene,
+    camera,
+    canvas,
+    root,
+    disposables,
+    tile: TILE,
+    getGrid: () => world.grid,
+    getMonsters: () => monsters,
+    getPlayer: () => player,
+    spawnBullet: (angle, turret) => spawnBullet(angle, turret, turret),
+    onMessage: (text) => window.dispatchEvent(new CustomEvent('bbb-toast', { detail: text })),
+  });
+
   function resize() {
     const width = Math.max(1, root.clientWidth);
     const height = Math.max(1, root.clientHeight);
@@ -1034,13 +1050,14 @@ function runLevel3(root, { onExit, onSmash, onHealth }) {
     }
   }
 
-  function spawnBullet(angle, from = player) {
+  function spawnBullet(angle, from = player, turret = null) {
     const mesh = new THREE.Mesh(bulletGeo, bulletMat);
     const bullet = {
       x: from.x + Math.cos(angle) * 20,
       y: from.y + Math.sin(angle) * 20,
       angle,
-      fromPlayer: from === player,
+      fromPlayer: turret ? true : from === player,
+      turret,
       mesh,
     };
     bullets.push(bullet);
@@ -1164,11 +1181,14 @@ function runLevel3(root, { onExit, onSmash, onHealth }) {
     for (let i = bullets.length - 1; i >= 0; i--) {
       const bullet = bullets[i];
       const result = stepBullet(bullet, dt, world.grid, monsters);
+      if (result === 'hit' || result === 'defeat') {
+        if (bullet.turret) noteTurretHit(bullet.turret);
+      }
       if (result === 'hit') playGrunt(false);
       if (result === 'defeat') {
         playGrunt(true);
         smashed += 1;
-        if (bullet.fromPlayer !== false && registerPlayerKill(formState, 3, now)) {
+        if (recordDefeat(formState, 3, bullet, now)) {
           playTransform();
           showTransformBanner(root);
         }
@@ -1205,6 +1225,7 @@ function runLevel3(root, { onExit, onSmash, onHealth }) {
 
     showShields(shieldsUp(now));
     syncAllies();
+    turrets.update(dt);
     placeHero(now);
     const focusX = player.x / TILE;
     const focusZ = player.y / TILE;
@@ -1239,6 +1260,7 @@ function runLevel3(root, { onExit, onSmash, onHealth }) {
       syncMoveSound(0, false, false);
       allyButton.remove();
       shieldButton.remove();
+      turrets.stop();
       for (const item of disposables) item.dispose?.();
       renderer.dispose();
       root.replaceChildren();

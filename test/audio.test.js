@@ -6,6 +6,7 @@ import {
   gruntSpec,
   initialLocomotion,
   shotPitch,
+  reloadSpec,
   transformChord,
   transformClanks,
   transformWhir,
@@ -79,6 +80,13 @@ test('the transform whirrs and clanks when the shell starts to peel', () => {
   assert.equal(clanks[0].at, 0.02);
   assert.ok(clanks.some((hit) => hit.at >= 0.4 && hit.at <= 0.55));
   assert.ok(clanks.every((hit) => hit.dur < 0.12 && hit.gain > 0.1));
+});
+
+test('a turret reload is two short clicks, not a long blast', () => {
+  const spec = reloadSpec();
+  assert.equal(spec.clicks, 2);
+  assert.ok(spec.dur > 0.05 && spec.dur < 0.35);
+  assert.ok(spec.gain > 0.08 && spec.gain < 0.3);
 });
 
 test('a long frame does not dump a burst of footsteps', () => {

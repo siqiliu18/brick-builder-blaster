@@ -8,6 +8,7 @@
  * Tank: a looping lowpassed rumble with a slow tread pulse instead of footsteps.
  * Grunt: two falling sine tones and a little breath noise. A defeat is lower, longer, and louder.
  * Transform: a mechanical whir and a few clanks, plus a rising chord, when the shell peels off.
+ * Reload: two short metal clicks, the sound a turret makes before its next volley.
  */
 
 export const STEP_INTERVAL = 0.38;
@@ -289,6 +290,53 @@ export function playTransform() {
       gain.connect(master);
       osc.start(t);
       osc.stop(t + note.dur + 0.02);
+    }
+  });
+}
+
+/** A short, obvious magazine click. Two taps so it reads as a reload, not a shot. */
+export function reloadSpec() {
+  return { clicks: 2, dur: 0.16, gain: 0.14 };
+}
+
+export function playReload() {
+  const spec = reloadSpec();
+  whenRunning((audio) => {
+    const t0 = audio.currentTime;
+    for (let i = 0; i < spec.clicks; i++) {
+      const t = t0 + i * 0.07;
+      const osc = audio.createOscillator();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(520 - i * 180, t);
+      osc.frequency.exponentialRampToValueAtTime(90, t + 0.05);
+      const filter = audio.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = 1400;
+      filter.Q.value = 0.7;
+      const gain = audio.createGain();
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(spec.gain, t + 0.006);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(master);
+      osc.start(t);
+      osc.stop(t + 0.07);
+
+      const click = audio.createBufferSource();
+      click.buffer = brownBuffer(audio, 0.04);
+      const high = audio.createBiquadFilter();
+      high.type = 'highpass';
+      high.frequency.value = 1800;
+      const noise = audio.createGain();
+      noise.gain.setValueAtTime(0.0001, t);
+      noise.gain.exponentialRampToValueAtTime(0.07, t + 0.004);
+      noise.gain.exponentialRampToValueAtTime(0.0001, t + 0.04);
+      click.connect(high);
+      high.connect(noise);
+      noise.connect(master);
+      click.start(t);
+      click.stop(t + 0.05);
     }
   });
 }
