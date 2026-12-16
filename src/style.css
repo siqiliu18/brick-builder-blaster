@@ -526,7 +526,7 @@ h2 { margin: 0 0 4px; font-size: 16px; }
 .turret-spot,
 .turret-upgrade {
   position: absolute;
-  z-index: 5;
+  z-index: 7;
   margin: 0;
   transform: translate(-50%, -50%);
   min-width: 72px;

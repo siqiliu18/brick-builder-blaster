@@ -4,6 +4,7 @@ import { isBlocked } from './sim.js';
 import { playReload } from './audio.js';
 import {
   TURRET_CAP_MESSAGE,
+  acceptPointerPress,
   canUpgrade,
   placeTurret,
   playerNearTurret,
@@ -59,7 +60,7 @@ function showBarrels(view, count) {
 
 const projectPoint = new THREE.Vector3();
 
-function project(camera, canvas, root, tile, x, y, height, el) {
+function project(camera, canvas, host, tile, x, y, height, el) {
   const world = projectPoint.set(x / tile, height, y / tile);
   world.project(camera);
   if (world.z > 1) {
@@ -67,7 +68,7 @@ function project(camera, canvas, root, tile, x, y, height, el) {
     return;
   }
   const canvasBox = canvas.getBoundingClientRect();
-  const parentBox = root.getBoundingClientRect();
+  const parentBox = host.getBoundingClientRect();
   const sx = (world.x * 0.5 + 0.5) * canvasBox.width + canvasBox.left - parentBox.left;
   const sy = (-world.y * 0.5 + 0.5) * canvasBox.height + canvasBox.top - parentBox.top;
   el.style.visibility = 'visible';
@@ -94,13 +95,19 @@ export function mountTurrets({
 }) {
   const turrets = [];
   const records = [];
-  const parent = root.parentElement || root;
   let armed = false;
   let press = null;
   const raycaster = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
   const groundHit = new THREE.Vector3();
   const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+
+  const host = root.parentElement || root;
+  let built = 0;
+  function rememberBuilt() {
+    built += 1;
+    root.dataset.builtTurrets = String(built);
+  }
 
   const placeButton = document.createElement('button');
   placeButton.type = 'button';
@@ -112,7 +119,7 @@ export function mountTurrets({
     <rect x="30" y="16" width="22" height="8" rx="2" fill="#e10600"/>
   </svg><span class="level3-ally-count">${10}</span>`;
   const countLabel = placeButton.querySelector('.level3-ally-count');
-  parent.append(placeButton);
+  host.append(placeButton);
 
   function paint() {
     const left = Math.max(0, 10 - turrets.length);
@@ -145,7 +152,7 @@ export function mountTurrets({
   function onPlaceUp(event) {
     event.preventDefault();
     event.stopPropagation();
-    if (event.button != null && event.button !== 0) return;
+    if (!acceptPointerPress(event)) return;
     arm();
   }
   placeButton.addEventListener('pointerdown', onPlaceDown, { passive: false });
@@ -194,36 +201,42 @@ export function mountTurrets({
     function pressSpot(event) {
       event.preventDefault();
       event.stopPropagation();
-      if (event.button != null && event.button !== 0) return;
+      if (!acceptPointerPress(event)) return;
       if (!spawnTurretGun(turret)) return;
       button.remove();
       record.button = null;
       const view = makeStationTurret(disposables);
       showBarrels(view, turret.blasters);
       view.group.position.set(turret.x / tile, 0, turret.y / tile);
+      view.group.visible = true;
       scene.add(view.group);
       record.view = view;
+      rememberBuilt();
     }
     function pressUpgrade(event) {
       event.preventDefault();
       event.stopPropagation();
-      if (event.button != null && event.button !== 0) return;
+      if (!acceptPointerPress(event)) return;
       if (!playerNearTurret(turret, getPlayer?.())) return;
       if (!upgradeTurret(turret)) return;
       if (record.view) showBarrels(record.view, turret.blasters);
       upgrade.hidden = true;
     }
-    button.addEventListener('pointerdown', (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-    }, { passive: false });
-    button.addEventListener('pointerup', pressSpot, { passive: false });
-    upgrade.addEventListener('pointerdown', (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-    }, { passive: false });
-    upgrade.addEventListener('pointerup', pressUpgrade, { passive: false });
-    root.append(button, upgrade);
+    function holdPress(el, onPress) {
+      el.addEventListener('pointerdown', (event) => {
+        if (!acceptPointerPress(event)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        try { el.setPointerCapture?.(event.pointerId); } catch { /* the pointer may already be gone */ }
+      }, { passive: false });
+      el.addEventListener('pointerup', (event) => {
+        if (!acceptPointerPress(event)) return;
+        onPress(event);
+      }, { passive: false });
+    }
+    holdPress(button, pressSpot);
+    holdPress(upgrade, pressUpgrade);
+    host.append(button, upgrade);
     records.push(record);
     armed = false;
     paint();
@@ -264,7 +277,7 @@ export function mountTurrets({
     const player = getPlayer?.();
     for (const record of records) {
       const { turret } = record;
-      if (record.button) project(camera, canvas, root, tile, turret.x, turret.y, 0.45, record.button);
+      if (record.button) project(camera, canvas, host, tile, turret.x, turret.y, 0.45, record.button);
       if (!record.view) {
         record.upgrade.hidden = true;
         continue;
@@ -278,7 +291,7 @@ export function mountTurrets({
       }
       const showUpgrade = playerNearTurret(turret, player) && canUpgrade(turret);
       record.upgrade.hidden = !showUpgrade;
-      if (showUpgrade) project(camera, canvas, root, tile, turret.x, turret.y, 1.15, record.upgrade);
+      if (showUpgrade) project(camera, canvas, host, tile, turret.x, turret.y, 1.15, record.upgrade);
     }
   }
 

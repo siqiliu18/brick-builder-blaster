@@ -6,6 +6,7 @@ import {
   MAX_TURRETS,
   TURRET_CAP_MESSAGE,
   TURRET_RANGE,
+  acceptPointerPress,
   blasterCount,
   canUpgrade,
   createTurret,
@@ -18,6 +19,16 @@ import {
   upgradeTurret,
   volleyAngles,
 } from '../src/turret.js';
+
+test('an iPad touch lift counts as pressing Gun, and a right click does not', () => {
+  assert.equal(acceptPointerPress({ pointerType: 'touch', button: -1 }), true);
+  assert.equal(acceptPointerPress({ pointerType: 'pen', button: -1 }), true);
+  assert.equal(acceptPointerPress({ pointerType: 'mouse', button: 0 }), true);
+  assert.equal(acceptPointerPress({ button: -1 }), true);
+  assert.equal(acceptPointerPress({}), true);
+  assert.equal(acceptPointerPress({ pointerType: 'mouse', button: 2 }), false);
+  assert.equal(acceptPointerPress(null), false);
+});
 
 test('a turret button stays on the spot where it was placed', () => {
   const turrets = [];

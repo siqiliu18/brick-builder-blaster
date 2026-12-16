@@ -15,6 +15,18 @@ export const UPGRADE_REACH = 72;
 export const TURRET_CAP_MESSAGE = 'Max 10 turrets!';
 
 /**
+ * A mouse click is button 0. A touch lift on iPad Safari is often button -1.
+ * Either one should press Gun. A right click should not.
+ */
+export function acceptPointerPress(event) {
+  if (!event) return false;
+  const type = event.pointerType;
+  if (type === 'touch' || type === 'pen') return true;
+  const button = event.button;
+  return button == null || button === 0 || button === -1;
+}
+
+/**
  * 0 hits is the single starter barrel.
  * Each hit the turret lands adds one barrel, and 4 or more hits stop at 5.
  */
